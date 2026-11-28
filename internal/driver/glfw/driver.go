@@ -131,6 +131,10 @@ func (*gLDriver) SetDisableScreenBlanking(disable bool) {
 }
 
 func (d *gLDriver) newWindow(title string, decorate bool) fyne.Window {
+	// Experiment: let an application draw its own title bar.
+	if os.Getenv("FYNE_UNDECORATED") != "" {
+		decorate = false
+	}
 	var ret *window
 	if title == "" {
 		title = defaultTitle
