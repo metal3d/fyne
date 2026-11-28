@@ -410,6 +410,13 @@ func (w *window) resized(_ *glfw.Window, width, height int) {
 	w.queueResize(width, height)
 }
 
+func (w *window) maximizedChanged(_ *glfw.Window, maximized bool) {
+	w.maximized = maximized
+	if w.onStateChanged != nil {
+		w.onStateChanged()
+	}
+}
+
 // queueResize stores the latest window size. Compositors send many configure
 // events during an interactive resize and applying each of them costs a full
 // layout, which makes the window stutter: only the last size matters.
@@ -854,6 +861,11 @@ func (w *window) create() {
 
 	// make the window hidden, we will set it up and then show it later
 	glfw.WindowHint(glfw.Visible, glfw.False)
+	if os.Getenv("FYNE_TRANSPARENT") != "" {
+		// ARGB surface: the painter clears with alpha 0 so the client can draw
+		// its own shadow and rounded corners.
+		glfw.WindowHint(glfw.TransparentFramebuffer, glfw.True)
+	}
 	if w.decorate {
 		glfw.WindowHint(glfw.Decorated, glfw.True)
 	} else {
@@ -928,6 +940,7 @@ func (w *window) create() {
 	win.SetCloseCallback(w.closed)
 	win.SetPosCallback(w.moved)
 	win.SetSizeCallback(w.resized)
+	win.SetMaximizeCallback(w.maximizedChanged)
 	win.SetFramebufferSizeCallback(w.frameSized)
 	win.SetRefreshCallback(w.refresh)
 	win.SetContentScaleCallback(w.scaled)
@@ -998,4 +1011,47 @@ func (w *window) RequestWindowMaximize() {
 		return
 	}
 	w.viewport.Maximize()
+}
+
+// SetWindowMargin declares a transparent margin around the visible content.
+func (w *window) SetWindowMargin(margin int) {
+	w.csdMargin = margin
+	w.applyWindowMargin()
+}
+
+// IsMaximized reports whether the window is currently maximized.
+func (w *window) IsMaximized() bool {
+	return w.maximized
+}
+
+// SetOnWindowStateChanged registers a callback for maximize/restore.
+func (w *window) SetOnWindowStateChanged(f func()) {
+	w.onStateChanged = f
+}
+
+// applyWindowMargin tells the compositor about the visible part of the surface:
+// the shadow margin is not part of the window, and does not take input.
+func (w *window) applyWindowMargin() {
+	if w.viewport == nil {
+		return
+	}
+
+	// A maximized window has no margin: it fills the work area.
+	maximized := w.maximized
+
+	if w.csdMargin <= 0 {
+		return
+	}
+	size := w.canvas.Size()
+	margin := w.csdMargin
+	if maximized {
+		margin = 0
+	}
+	width := int(size.Width) - 2*margin
+	height := int(size.Height) - 2*margin
+	if width <= 0 || height <= 0 {
+		return
+	}
+	w.viewport.SetWindowGeometry(margin, margin, width, height)
+	w.viewport.SetInputRegion(margin, margin, width, height)
 }

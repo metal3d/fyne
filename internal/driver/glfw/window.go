@@ -347,6 +347,7 @@ func (w *window) processResized(width, height int) {
 
 	w.RunWithContext(func() {
 		w.platformResize(canvasSize)
+		w.applyWindowMargin()
 		// Wayland does not deliver expose events (X11 does, through the GLFW
 		// refresh callback), so nothing marks the resized canvas dirty and the
 		// window content is only repainted on the next unrelated refresh.
