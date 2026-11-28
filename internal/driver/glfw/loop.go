@@ -72,9 +72,7 @@ func (d *gLDriver) drawSingleFrame() {
 
 		w.refreshWindowState()
 
-		if w.hasPendingResize {
-			size := w.pendingResize
-			w.hasPendingResize = false
+		if size, ok := w.takePendingResize(); ok {
 			w.RunWithContext(func() {
 				w.platformResize(size)
 				w.applyWindowMargin()
