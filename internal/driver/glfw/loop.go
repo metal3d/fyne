@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/internal/app"
 	"fyne.io/fyne/v2/internal/async"
+	"fyne.io/fyne/v2/internal/build"
 	"fyne.io/fyne/v2/internal/cache"
 	"fyne.io/fyne/v2/internal/driver/common"
 	"fyne.io/fyne/v2/internal/goos"
@@ -70,6 +71,19 @@ func (d *gLDriver) drawSingleFrame() {
 		}
 
 		w.refreshWindowState()
+
+		if w.hasPendingResize {
+			size := w.pendingResize
+			w.hasPendingResize = false
+			w.RunWithContext(func() {
+				w.platformResize(size)
+				w.applyWindowMargin()
+			})
+			w.canvas.SetDirty()
+			if build.IsWayland {
+				w.frame.markReady()
+			}
+		}
 
 		if decideRepaint(w.visible, w.frame.ready(), w.canvas.CheckDirtyAndClear) {
 			w.RunWithContext(func() {
