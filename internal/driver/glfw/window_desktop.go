@@ -1053,8 +1053,8 @@ func (w *window) applyWindowMargin() {
 		return
 	}
 
-	// A maximized window has no margin: it fills the work area.
-	flat := w.maximized
+	// A maximized or full screen window has no margin: it fills the area.
+	flat := w.maximized || w.fullScreen
 
 	if w.csdMargin <= 0 || flat {
 		// Reset the input region to the whole surface.
