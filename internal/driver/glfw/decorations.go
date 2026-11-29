@@ -1,0 +1,538 @@
+package glfw
+
+import (
+	"image/color"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/internal/build"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+)
+
+// Decoration metrics for the vanilla client-side decorations.
+const (
+	decorationMargin     = 14
+	decorationRadius     = 12
+	decorationButtonSize = 30
+	// decorationTitleMinWidth keeps a narrow window from squeezing the title
+	// down to nothing; past that width the text is truncated with an ellipsis.
+	decorationTitleMinWidth = 140
+)
+
+// decoratedWindow wraps the application content with the vanilla client-side
+// decorations. It is a single widget whose layout reads the current window
+// state, so maximizing, restoring and tiling never rebuild the content tree:
+// they only lay the same objects out again.
+type decoratedWindow struct {
+	widget.BaseWidget
+
+	win        *window
+	content    fyne.CanvasObject
+	body       fyne.CanvasObject
+	background *decoratedBackgroundWidget
+	shadow     *decoratedShadowWidget
+	overlay    fyne.CanvasObject
+
+	size fyne.Size
+}
+
+// windowContent returns the object to put on the canvas. On Wayland, when the
+// window has no system decorations, the application content is wrapped with the
+// vanilla title bar, shadow and rounded corners.
+func (w *window) windowContent() fyne.CanvasObject {
+	if w.decorate || !build.IsWayland || w.appContent == nil {
+		w.decorations = nil
+		return w.appContent
+	}
+
+	w.decorations = newDecoratedWindow(w, w.appContent)
+	return w.decorations
+}
+
+// decoratedWindow reports whether this window draws its own decorations.
+func (w *window) needsDecorations() bool {
+	return !w.decorate && build.IsWayland && w.appContent != nil
+}
+
+// refreshDecorations re-applies the decoration geometry after the window was
+// maximized, restored or tiled. The content tree is left untouched.
+func (w *window) refreshDecorations() {
+	if w.decorations != nil {
+		w.decorations.Refresh()
+	}
+}
+
+func newDecoratedWindow(w *window, content fyne.CanvasObject) *decoratedWindow {
+	d := &decoratedWindow{win: w, content: content}
+	// No separator under the title bar: the application usually puts its own
+	// toolbar there, and two stacked lines read as a gap between the bars.
+	d.body = container.NewBorder(w.decoratedTitleBar(), nil, nil, nil, content)
+	d.background = decoratedBackground(theme.ColorNameBackground,
+		decorationRadius, decorationRadius, decorationRadius, decorationRadius)
+	d.shadow = decoratedShadow(decorationMargin, decorationRadius)
+	d.overlay = decoratedResizeOverlay(w)
+	d.ExtendBaseWidget(d)
+	return d
+}
+
+func (d *decoratedWindow) CreateRenderer() fyne.WidgetRenderer {
+	return &decoratedWindowRenderer{d: d}
+}
+
+// flat reports whether the window fills its area and must therefore drop the
+// shadow margin and the rounded corners: maximized or docked against an edge.
+func (d *decoratedWindow) flat() bool {
+	return d.win.maximized || d.win.tiledEdges != 0
+}
+
+func (d *decoratedWindow) margin() float32 {
+	if d.flat() {
+		return 0
+	}
+	return decorationMargin
+}
+
+// MinSize implements [fyne.Widget]. The transparent margin is only part of the
+// window when the shadow is shown.
+func (d *decoratedWindow) MinSize() fyne.Size {
+	size := d.body.MinSize()
+	if !d.flat() {
+		size = size.Add(fyne.NewSquareSize(2 * decorationMargin))
+	}
+	return size
+}
+
+type decoratedWindowRenderer struct {
+	d *decoratedWindow
+}
+
+func (r *decoratedWindowRenderer) Layout(size fyne.Size) {
+	d := r.d
+	d.size = size
+
+	margin := d.margin()
+	radius := float32(decorationRadius)
+	if margin == 0 {
+		radius = 0
+	}
+
+	visible := fyne.NewSize(
+		fyne.Max(size.Width-2*margin, 0),
+		fyne.Max(size.Height-2*margin, 0),
+	)
+	origin := fyne.NewPos(margin, margin)
+
+	d.shadow.Move(fyne.NewPos(0, 0))
+	d.shadow.Resize(size)
+
+	d.background.setRadius(radius)
+	d.background.Move(origin)
+	d.background.Resize(visible)
+
+	d.body.Move(origin)
+	d.body.Resize(visible)
+
+	d.overlay.Move(origin)
+	d.overlay.Resize(visible)
+
+	d.win.SetWindowMargin(int(margin))
+}
+
+func (r *decoratedWindowRenderer) MinSize() fyne.Size {
+	return r.d.MinSize()
+}
+
+func (r *decoratedWindowRenderer) Refresh() {
+	if r.d.size.Width <= 0 || r.d.size.Height <= 0 {
+		return
+	}
+	r.Layout(r.d.size)
+	canvas.Refresh(r.d.background)
+}
+
+func (r *decoratedWindowRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{r.d.shadow, r.d.background, r.d.body, r.d.overlay}
+}
+
+func (r *decoratedWindowRenderer) Destroy() {}
+
+// decoratedTitleBar builds the vanilla header bar: title on the left, window
+// buttons on the right, and a drag area behind them.
+func (w *window) decoratedTitleBar() fyne.CanvasObject {
+	title := widget.NewLabel(w.title)
+	title.TextStyle = fyne.TextStyle{Bold: true}
+	title.Truncation = fyne.TextTruncateEllipsis
+	w.titleLabel = title
+
+	closeButton := decoratedButton(theme.WindowCloseIcon(), true, w.Close)
+	minimizeButton := decoratedButton(theme.WindowMinimizeIcon(), false, w.RequestWindowMinimize)
+	maximizeButton := decoratedButton(theme.WindowMaximizeIcon(), false, w.RequestWindowMaximize)
+
+	buttons := container.NewHBox(minimizeButton, maximizeButton, closeButton)
+	drag := decoratedDragArea(w.RequestWindowMove, w.RequestWindowMaximize)
+	// Centred vertically inside the bar, whatever the label height.
+	titleBox := container.NewVBox(layout.NewSpacer(), title, layout.NewSpacer())
+
+	return container.NewPadded(container.New(decoratedTitleBarLayout{}, drag, titleBox, buttons))
+}
+
+// decoratedTitleBarLayout lays the drag area over the whole bar, the title on
+// the left and the window buttons on the right. A plain border would give the
+// title only its MinSize, which for an ellipsis-truncated label is the width of
+// the ellipsis itself, so the bar used to show a lone "…".
+type decoratedTitleBarLayout struct{}
+
+func (decoratedTitleBarLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	buttons := objects[2].MinSize()
+	height := fyne.Max(buttons.Height, theme.TextSize()+theme.Padding())
+	return fyne.NewSize(buttons.Width+decorationTitleMinWidth, height)
+}
+
+func (decoratedTitleBarLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	drag, title, buttons := objects[0], objects[1], objects[2]
+
+	buttonsSize := buttons.MinSize()
+	buttons.Resize(fyne.NewSize(buttonsSize.Width, size.Height))
+	buttons.Move(fyne.NewPos(size.Width-buttonsSize.Width, 0))
+
+	dragWidth := fyne.Max(size.Width-buttonsSize.Width, 0)
+	drag.Resize(fyne.NewSize(dragWidth, size.Height))
+	drag.Move(fyne.NewPos(0, 0))
+
+	padding := theme.Padding()
+	title.Resize(fyne.NewSize(fyne.Max(dragWidth-2*padding, 0), size.Height))
+	title.Move(fyne.NewPos(padding, 0))
+}
+
+// --- window buttons ---------------------------------------------------------
+
+type decoratedButtonWidget struct {
+	widget.BaseWidget
+
+	icon   fyne.Resource
+	action func()
+	close  bool
+	hover  bool
+
+	background *canvas.Rectangle
+}
+
+func decoratedButton(icon fyne.Resource, close bool, action func()) *decoratedButtonWidget {
+	b := &decoratedButtonWidget{icon: icon, close: close, action: action}
+	b.ExtendBaseWidget(b)
+	return b
+}
+
+func (b *decoratedButtonWidget) CreateRenderer() fyne.WidgetRenderer {
+	b.background = canvas.NewRectangle(color.Transparent)
+	b.background.CornerRadius = decorationButtonSize / 2
+	return &decoratedButtonRenderer{button: b, background: b.background, icon: widget.NewIcon(b.icon)}
+}
+
+func (b *decoratedButtonWidget) Tapped(*fyne.PointEvent) {
+	if b.action != nil {
+		b.action()
+	}
+}
+
+func (b *decoratedButtonWidget) MouseIn(*desktop.MouseEvent) {
+	b.hover = true
+	b.Refresh()
+}
+
+func (b *decoratedButtonWidget) MouseMoved(*desktop.MouseEvent) {}
+
+func (b *decoratedButtonWidget) MouseOut() {
+	b.hover = false
+	b.Refresh()
+}
+
+type decoratedButtonRenderer struct {
+	button     *decoratedButtonWidget
+	background *canvas.Rectangle
+	icon       *widget.Icon
+}
+
+func (r *decoratedButtonRenderer) Layout(size fyne.Size) {
+	side := size.Width
+	if size.Height < side {
+		side = size.Height
+	}
+	r.background.Resize(fyne.NewSize(side, side))
+	r.background.Move(fyne.NewPos((size.Width-side)/2, (size.Height-side)/2))
+	r.background.CornerRadius = side / 2
+
+	iconSize := fyne.NewSize(16, 16)
+	r.icon.Resize(iconSize)
+	r.icon.Move(fyne.NewPos((size.Width-iconSize.Width)/2, (size.Height-iconSize.Height)/2))
+}
+
+func (r *decoratedButtonRenderer) MinSize() fyne.Size {
+	return fyne.NewSize(decorationButtonSize, decorationButtonSize)
+}
+
+func (r *decoratedButtonRenderer) Refresh() {
+	switch {
+	case !r.button.hover:
+		r.background.FillColor = color.Transparent
+	case r.button.close:
+		r.background.FillColor = theme.Color(theme.ColorNameError)
+	default:
+		r.background.FillColor = theme.Color(theme.ColorNameHover)
+	}
+	r.background.Refresh()
+	r.icon.Refresh()
+}
+
+func (r *decoratedButtonRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{r.background, r.icon}
+}
+
+func (r *decoratedButtonRenderer) Destroy() {}
+
+// --- drag and resize areas ---------------------------------------------------
+
+type decoratedDragWidget struct {
+	widget.BaseWidget
+
+	move     func()
+	maximize func()
+}
+
+func decoratedDragArea(move, maximize func()) *decoratedDragWidget {
+	d := &decoratedDragWidget{move: move, maximize: maximize}
+	d.ExtendBaseWidget(d)
+	return d
+}
+
+func (d *decoratedDragWidget) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(canvas.NewRectangle(color.Transparent))
+}
+
+func (d *decoratedDragWidget) MouseDown(*desktop.MouseEvent) {
+	if d.move != nil {
+		d.move()
+	}
+}
+
+func (d *decoratedDragWidget) MouseUp(*desktop.MouseEvent) {}
+
+func (d *decoratedDragWidget) DoubleTapped(*fyne.PointEvent) {
+	if d.maximize != nil {
+		d.maximize()
+	}
+}
+
+func (d *decoratedDragWidget) Cursor() desktop.Cursor {
+	return desktop.DefaultCursor
+}
+
+type decoratedEdgeWidget struct {
+	widget.BaseWidget
+
+	window *window
+	edge   int
+}
+
+func (e *decoratedEdgeWidget) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(canvas.NewRectangle(color.Transparent))
+}
+
+func (e *decoratedEdgeWidget) MouseDown(*desktop.MouseEvent) {
+	e.window.RequestWindowResize(e.edge)
+}
+
+func (e *decoratedEdgeWidget) MouseUp(*desktop.MouseEvent) {}
+
+func (e *decoratedEdgeWidget) Cursor() desktop.Cursor {
+	switch e.edge {
+	case desktop.ResizeEdgeTop, desktop.ResizeEdgeBottom:
+		return desktop.VResizeCursor
+	case desktop.ResizeEdgeLeft, desktop.ResizeEdgeRight:
+		return desktop.HResizeCursor
+	case desktop.ResizeEdgeTopLeft, desktop.ResizeEdgeBottomRight:
+		return desktop.NWSEResizeCursor
+	default:
+		return desktop.NESWResizeCursor
+	}
+}
+
+type decoratedEdgeLayout struct{}
+
+func (decoratedEdgeLayout) MinSize([]fyne.CanvasObject) fyne.Size {
+	return fyne.NewSize(0, 0)
+}
+
+func (decoratedEdgeLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	const thickness float32 = 6
+	const corner float32 = 12
+
+	w, h := size.Width, size.Height
+	objects[0].Move(fyne.NewPos(corner, 0))
+	objects[0].Resize(fyne.NewSize(w-2*corner, thickness))
+	objects[1].Move(fyne.NewPos(corner, h-thickness))
+	objects[1].Resize(fyne.NewSize(w-2*corner, thickness))
+	objects[2].Move(fyne.NewPos(0, corner))
+	objects[2].Resize(fyne.NewSize(thickness, h-2*corner))
+	objects[3].Move(fyne.NewPos(w-thickness, corner))
+	objects[3].Resize(fyne.NewSize(thickness, h-2*corner))
+	objects[4].Move(fyne.NewPos(0, 0))
+	objects[4].Resize(fyne.NewSize(corner, corner))
+	objects[5].Move(fyne.NewPos(w-corner, 0))
+	objects[5].Resize(fyne.NewSize(corner, corner))
+	objects[6].Move(fyne.NewPos(0, h-corner))
+	objects[6].Resize(fyne.NewSize(corner, corner))
+	objects[7].Move(fyne.NewPos(w-corner, h-corner))
+	objects[7].Resize(fyne.NewSize(corner, corner))
+}
+
+func decoratedResizeOverlay(w *window) fyne.CanvasObject {
+	zone := func(edge int) fyne.CanvasObject {
+		return &decoratedEdgeWidget{window: w, edge: edge}
+	}
+	return container.New(decoratedEdgeLayout{},
+		zone(desktop.ResizeEdgeTop),
+		zone(desktop.ResizeEdgeBottom),
+		zone(desktop.ResizeEdgeLeft),
+		zone(desktop.ResizeEdgeRight),
+		zone(desktop.ResizeEdgeTopLeft),
+		zone(desktop.ResizeEdgeTopRight),
+		zone(desktop.ResizeEdgeBottomLeft),
+		zone(desktop.ResizeEdgeBottomRight),
+	)
+}
+
+// --- background and shadow ---------------------------------------------------
+
+type decoratedBackgroundWidget struct {
+	widget.BaseWidget
+
+	colorName               fyne.ThemeColorName
+	topLeft, topRight       float32
+	bottomLeft, bottomRight float32
+}
+
+func decoratedBackground(name fyne.ThemeColorName, topLeft, topRight, bottomLeft, bottomRight float32) *decoratedBackgroundWidget {
+	b := &decoratedBackgroundWidget{
+		colorName:   name,
+		topLeft:     topLeft,
+		topRight:    topRight,
+		bottomLeft:  bottomLeft,
+		bottomRight: bottomRight,
+	}
+	b.ExtendBaseWidget(b)
+	return b
+}
+
+func (b *decoratedBackgroundWidget) setRadius(radius float32) {
+	if b.topLeft == radius && b.topRight == radius && b.bottomLeft == radius && b.bottomRight == radius {
+		return
+	}
+	b.topLeft, b.topRight = radius, radius
+	b.bottomLeft, b.bottomRight = radius, radius
+	b.Refresh()
+}
+
+func (b *decoratedBackgroundWidget) CreateRenderer() fyne.WidgetRenderer {
+	rect := canvas.NewRectangle(theme.Color(b.colorName))
+	b.applyRadius(rect)
+	return &decoratedBackgroundRenderer{owner: b, rect: rect}
+}
+
+// applyRadius pushes the widget radii onto the rectangle. It is called both
+// when the renderer is created and on refresh, so the corners are rounded from
+// the very first frame.
+func (b *decoratedBackgroundWidget) applyRadius(rect *canvas.Rectangle) {
+	rect.TopLeftCornerRadius = b.topLeft
+	rect.TopRightCornerRadius = b.topRight
+	rect.BottomLeftCornerRadius = b.bottomLeft
+	rect.BottomRightCornerRadius = b.bottomRight
+}
+
+type decoratedBackgroundRenderer struct {
+	owner *decoratedBackgroundWidget
+	rect  *canvas.Rectangle
+}
+
+func (r *decoratedBackgroundRenderer) Layout(size fyne.Size) {
+	r.rect.Resize(size)
+}
+
+func (r *decoratedBackgroundRenderer) MinSize() fyne.Size {
+	return fyne.NewSize(0, 0)
+}
+
+func (r *decoratedBackgroundRenderer) Refresh() {
+	r.rect.FillColor = theme.Color(r.owner.colorName)
+	r.owner.applyRadius(r.rect)
+	r.rect.Refresh()
+}
+
+func (r *decoratedBackgroundRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{r.rect}
+}
+
+func (r *decoratedBackgroundRenderer) Destroy() {}
+
+type decoratedShadowWidget struct {
+	widget.BaseWidget
+
+	margin float32
+	radius float32
+}
+
+func decoratedShadow(margin, radius float32) *decoratedShadowWidget {
+	s := &decoratedShadowWidget{margin: margin, radius: radius}
+	s.ExtendBaseWidget(s)
+	return s
+}
+
+func (s *decoratedShadowWidget) CreateRenderer() fyne.WidgetRenderer {
+	layers := int(s.margin) * 2
+	rects := make([]*canvas.Rectangle, 0, layers)
+	for i := 0; i < layers; i++ {
+		ratio := float64(i) / float64(layers)
+		alpha := uint8(2 + 26*ratio*ratio)
+		rects = append(rects, canvas.NewRectangle(color.NRGBA{R: 0x00, G: 0x00, B: 0x00, A: alpha}))
+	}
+	return &decoratedShadowRenderer{rects: rects, margin: s.margin, radius: s.radius}
+}
+
+type decoratedShadowRenderer struct {
+	rects  []*canvas.Rectangle
+	margin float32
+	radius float32
+}
+
+func (r *decoratedShadowRenderer) Layout(size fyne.Size) {
+	for i, rect := range r.rects {
+		inset := float32(i) / 2
+		rect.Move(fyne.NewPos(inset, inset))
+		rect.Resize(fyne.NewSize(size.Width-2*inset, size.Height-2*inset))
+		rect.CornerRadius = r.radius + (r.margin - inset)
+	}
+}
+
+func (r *decoratedShadowRenderer) MinSize() fyne.Size {
+	return fyne.NewSize(0, 0)
+}
+
+func (r *decoratedShadowRenderer) Refresh() {
+	for _, rect := range r.rects {
+		rect.Refresh()
+	}
+}
+
+func (r *decoratedShadowRenderer) Objects() []fyne.CanvasObject {
+	objects := make([]fyne.CanvasObject, len(r.rects))
+	for i, rect := range r.rects {
+		objects[i] = rect
+	}
+	return objects
+}
+
+func (r *decoratedShadowRenderer) Destroy() {}

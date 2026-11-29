@@ -26,6 +26,7 @@ import (
 	"fyne.io/fyne/v2/internal/scale"
 	"fyne.io/fyne/v2/internal/svg"
 	"fyne.io/fyne/v2/storage"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
@@ -79,8 +80,12 @@ type window struct {
 	pendingResize    fyne.Size
 	hasPendingResize bool
 	csdMargin        int
+	appContent       fyne.CanvasObject
+	decorations      *decoratedWindow
+	titleLabel       *widget.Label
 	onStateChanged   func()
 	maximized        bool
+	tiledEdges       int
 	created          bool
 	decorate         bool
 	closing          bool
@@ -412,6 +417,7 @@ func (w *window) resized(_ *glfw.Window, width, height int) {
 
 func (w *window) maximizedChanged(_ *glfw.Window, maximized bool) {
 	w.maximized = maximized
+	w.refreshDecorations()
 	if w.onStateChanged != nil {
 		w.onStateChanged()
 	}
@@ -861,10 +867,11 @@ func (w *window) create() {
 
 	// make the window hidden, we will set it up and then show it later
 	glfw.WindowHint(glfw.Visible, glfw.False)
-	if os.Getenv("FYNE_TRANSPARENT") != "" {
-		// ARGB surface: the painter clears with alpha 0 so the client can draw
-		// its own shadow and rounded corners.
+	if !w.decorate && build.IsWayland {
+		// ARGB surface: the painter clears with alpha 0 so the client-side
+		// decorations can draw their shadow and rounded corners.
 		glfw.WindowHint(glfw.TransparentFramebuffer, glfw.True)
+		os.Setenv("FYNE_TRANSPARENT", "1")
 	}
 	if w.decorate {
 		glfw.WindowHint(glfw.Decorated, glfw.True)
@@ -1024,6 +1031,31 @@ func (w *window) IsMaximized() bool {
 	return w.maximized
 }
 
+// refreshWindowState polls the compositor state that has no GLFW callback
+// (tiled edges) and notifies the application when it changes.
+func (w *window) refreshWindowState() {
+	if w.viewport == nil {
+		return
+	}
+	tiled := w.viewport.TiledEdges()
+	if tiled == w.tiledEdges {
+		return
+	}
+	w.tiledEdges = tiled
+	w.refreshDecorations()
+	if w.onStateChanged != nil {
+		w.onStateChanged()
+	}
+}
+
+// TiledEdges returns the edges the window is tiled against, or 0 when floating.
+func (w *window) TiledEdges() int {
+	if w.viewport == nil {
+		return 0
+	}
+	return w.viewport.TiledEdges()
+}
+
 // SetOnWindowStateChanged registers a callback for maximize/restore.
 func (w *window) SetOnWindowStateChanged(f func()) {
 	w.onStateChanged = f
@@ -1036,22 +1068,29 @@ func (w *window) applyWindowMargin() {
 		return
 	}
 
-	// A maximized window has no margin: it fills the work area.
-	maximized := w.maximized
+	// Tiled windows dock against the screen edges: no margin and no shadow.
+	tiled := w.tiledEdges
 
-	if w.csdMargin <= 0 {
+	// A maximized or tiled window has no margin: it fills the area.
+	flat := w.maximized || tiled != 0
+
+	if w.csdMargin <= 0 || flat {
+		// Reset the input region to the whole surface.
+		if flat {
+			w.viewport.SetInputRegion(0, 0, 0, 0)
+		}
 		return
 	}
 	size := w.canvas.Size()
 	margin := w.csdMargin
-	if maximized {
-		margin = 0
-	}
 	width := int(size.Width) - 2*margin
 	height := int(size.Height) - 2*margin
 	if width <= 0 || height <= 0 {
 		return
 	}
-	w.viewport.SetWindowGeometry(margin, margin, width, height)
+	// The window geometry is deliberately not set: some compositors feed it
+	// back as the next configure size, which shrinks the window by one margin
+	// on every focus or workspace change. The input region is enough to let
+	// clicks through the shadow.
 	w.viewport.SetInputRegion(margin, margin, width, height)
 }
