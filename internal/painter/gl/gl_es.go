@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unsafe"
 
-	gl "github.com/go-gl/gl/v3.1/gles2"
+	gl "github.com/go-gl/gl/v2.1/gl"
 
 	"fyne.io/fyne/v2"
 )
