@@ -7,9 +7,9 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/go-gl/gl/v2.1/gl"
-
 	"fyne.io/fyne/v2"
+	"github.com/go-gl/gl/v2.1/gl"
+	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
 const (
@@ -74,7 +74,9 @@ const glyphAtlasSupported = true
 
 func (p *painter) Init() {
 	p.ctx = &coreContext{}
-	err := gl.Init()
+	// GLFW resolves commands through the active context's own loader (GLX or
+	// EGL), so it works on both X11 and Wayland.
+	err := gl.InitWithProcAddrFunc(glfw.GetProcAddress)
 	if err != nil {
 		fyne.LogError("failed to initialise OpenGL", err)
 		return
@@ -278,8 +280,11 @@ func (*coreContext) Scissor(x, y, w, h int32) {
 
 // HasStencil reports whether the framebuffer we draw on has a stencil buffer.
 func (*coreContext) HasStencil() bool {
+	// GL_STENCIL_BITS (0x0D57) is not in glcorearb.h: querying it asks the
+	// compatibility profile for a bit count. Keep the value local.
+	const stencilBits = 0x0D57
 	var bits int32
-	gl.GetIntegerv(gl.STENCIL_BITS, &bits)
+	gl.GetIntegerv(stencilBits, &bits)
 	return bits > 0
 }
 
