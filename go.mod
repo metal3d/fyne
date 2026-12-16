@@ -41,7 +41,7 @@ require (
 	golang.org/x/tools/go/vcs v0.1.0-deprecated
 )
 
-require github.com/ebitengine/purego v0.11.3 // indirect
+require github.com/ebitengine/purego v0.11.3
 
 require (
 	github.com/akavel/rsrc v0.10.2 // indirect

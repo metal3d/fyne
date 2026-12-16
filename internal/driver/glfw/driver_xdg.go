@@ -2,8 +2,6 @@
 
 package glfw
 
-import "C"
-
 import (
 	"fmt"
 	"time"

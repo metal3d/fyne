@@ -2,8 +2,6 @@
 
 package glfw
 
-import "C"
-
 import (
 	"fyne.io/fyne/v2/driver"
 )
