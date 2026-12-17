@@ -8,8 +8,8 @@ import (
 	"unsafe"
 
 	"fyne.io/fyne/v2"
-	"github.com/go-gl/gl/v2.1/gl"
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"metal3d.org/purego/gl"
+	"metal3d.org/purego/glfw"
 )
 
 const (

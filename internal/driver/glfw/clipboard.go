@@ -9,7 +9,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/internal/goos"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"metal3d.org/purego/glfw"
 )
 
 // Declare conformity with Clipboard interface

@@ -11,7 +11,7 @@ import (
 	"syscall"
 
 	"fyne.io/systray"
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"metal3d.org/purego/glfw"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
