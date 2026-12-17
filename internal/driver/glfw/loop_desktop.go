@@ -8,7 +8,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/internal/build"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"metal3d.org/purego/glfw"
 )
 
 // platform values returned by forcePlatform to override GLFW's auto-detection.

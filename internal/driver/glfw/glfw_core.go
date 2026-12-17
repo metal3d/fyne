@@ -2,7 +2,7 @@
 
 package glfw
 
-import "github.com/go-gl/glfw/v3.4/glfw"
+import "metal3d.org/purego/glfw"
 
 func initWindowHints() {
 	glfw.WindowHint(glfw.ContextVersionMajor, 2)

@@ -28,7 +28,7 @@ import (
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"metal3d.org/purego/glfw"
 )
 
 const (

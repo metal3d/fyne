@@ -7,13 +7,13 @@ require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/FyshOS/fancyfs v0.0.1
 	github.com/anthonynsimon/bild v0.14.0
+	github.com/ebitengine/purego v0.11.3
 	github.com/fogleman/gg v1.3.0
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a
 	github.com/fyne-io/glfw-js v0.4.0
 	github.com/fyne-io/image v0.1.1
 	github.com/fyne-io/oksvg v0.2.1-0.20260918172519-a9af55fa95d9
-	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2
 	github.com/go-ole/go-ole v1.3.0
 	github.com/go-text/render v0.2.1
 	github.com/go-text/typesetting v0.3.5
@@ -39,16 +39,20 @@ require (
 	golang.org/x/text v0.22.0
 	golang.org/x/tools v0.30.0
 	golang.org/x/tools/go/vcs v0.1.0-deprecated
+	metal3d.org/purego/gl v0.0.0-20261216215845-04ccf96fae07
+	metal3d.org/purego/glfw v0.0.0-20261216220003-b578df566892
 )
 
-require github.com/ebitengine/purego v0.11.3
+require (
+	github.com/go-gl/gl v0.0.0-20231021071112-07e5d0ea2e71 // indirect
+	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.1 // indirect
+)
 
 require (
 	github.com/akavel/rsrc v0.10.2 // indirect
 	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
-	github.com/go-gl/gl/v2.1/gl v0.0.0
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
 	github.com/hack-pad/safejs v0.1.0 // indirect
 	github.com/jsummers/gobmp v0.0.0-20230614200233-a9de23ed2e25 // indirect
@@ -62,9 +66,3 @@ require (
 	gopkg.in/check.v1 v1.0.0-20200227125254-8fa46927fb4f // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
-// Temporary: the Wayland decoration helpers come from the fork until
-// https://github.com/go-gl/glfw/pull/431 is merged.
-replace github.com/go-gl/glfw/v3.4/glfw => metal3d.org/purego/glfw v0.0.0-20261216091310-aaaf3a62eef4
-
-replace github.com/go-gl/gl/v2.1/gl => metal3d.org/purego/gl v0.0.0-20261216215845-04ccf96fae07
