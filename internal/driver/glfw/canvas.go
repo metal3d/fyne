@@ -123,6 +123,8 @@ func (c *glCanvas) Resize(size fyne.Size) {
 	content.Move(contentPos)
 
 	c.layoutMenu(nearestSize)
+
+	c.SetDirty()
 }
 
 // layoutMenu places the main menu bar. With client-side decorations it must be
@@ -158,7 +160,6 @@ func (c *glCanvas) SetContent(content fyne.CanvasObject) {
 	c.applyContent(content)
 
 	c.Resize(newSize)
-	c.SetDirty()
 }
 
 func (c *glCanvas) SetOnKeyDown(typed func(*fyne.KeyEvent)) {
