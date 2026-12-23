@@ -487,8 +487,10 @@ func (d *driver) recordTouch(pos fyne.Position, at time.Time) {
 	d.touchTime = at
 }
 
-func (d *driver) endTouch(pos fyne.Position, at time.Time) fyne.Delta {
-	d.recordTouch(pos, at)
+// endTouch returns the velocity recorded from the last move events. The
+// release position is ignored: ACTION_UP coordinates can jitter backwards
+// and would otherwise reverse the fling direction.
+func (d *driver) endTouch(_ fyne.Position, at time.Time) fyne.Delta {
 	if at.Sub(d.touchTime) > touchMaxAge {
 		return fyne.Delta{}
 	}
