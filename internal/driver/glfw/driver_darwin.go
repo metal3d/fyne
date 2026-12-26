@@ -3,6 +3,8 @@
 package glfw
 
 /*
+#cgo LDFLAGS: -framework IOKit
+
 #import <stdbool.h>
 
 void setDisableDisplaySleep(bool);
