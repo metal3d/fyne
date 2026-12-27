@@ -39,8 +39,8 @@ require (
 	golang.org/x/text v0.22.0
 	golang.org/x/tools v0.30.0
 	golang.org/x/tools/go/vcs v0.1.0-deprecated
-	metal3d.org/purego/gl v0.0.0-20261216215845-04ccf96fae07
-	metal3d.org/purego/glfw v0.0.0-20261216220003-b578df566892
+	metal3d.org/purego/gl v0.0.0-20261227142531-56a55ea6570b
+	metal3d.org/purego/glfw v0.0.0-20261227142531-bc51c6e60100
 )
 
 require (
