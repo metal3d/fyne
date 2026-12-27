@@ -78,8 +78,10 @@ func (p *painter) Init() {
 	// EGL), so it works on both X11 and Wayland.
 	err := gl.InitWithProcAddrFunc(glfw.GetProcAddress)
 	if err != nil {
-		fyne.LogError("failed to initialise OpenGL", err)
-		return
+		// purego/gl binds every available command and reports missing core
+		// commands without aborting. Some drivers omit commands Fyne never
+		// calls; keep going so those contexts still render.
+		fyne.LogError("OpenGL initialisation reported missing commands", err)
 	}
 	p.maxTextureSize = p.ctx.GetInteger(maxTextureSizeParam)
 
