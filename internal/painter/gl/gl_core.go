@@ -3,6 +3,7 @@
 package gl
 
 import (
+	"runtime"
 	"strings"
 	"sync"
 	"unsafe"
@@ -78,8 +79,14 @@ func (p *painter) Init() {
 	// EGL), so it works on both X11 and Wayland.
 	err := gl.InitWithProcAddrFunc(glfw.GetProcAddress)
 	if err != nil {
-		fyne.LogError("failed to initialise OpenGL", err)
-		return
+		// macOS caps OpenGL at 4.1, so the 4.2+ core commands reported missing
+		// by the 4.6 binding are expected there. Fyne only needs commands that
+		// exist in 4.1; missing commands remain panic stubs and reveal
+		// themselves if actually called.
+		if runtime.GOOS != "darwin" {
+			fyne.LogError("failed to initialise OpenGL", err)
+			return
+		}
 	}
 	p.maxTextureSize = p.ctx.GetInteger(maxTextureSizeParam)
 
