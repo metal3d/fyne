@@ -10,6 +10,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/internal/async"
 	"fyne.io/fyne/v2/lang"
 	"fyne.io/fyne/v2/theme"
 )
@@ -239,7 +240,7 @@ func ensureTray() bool {
 }
 
 func (d *gLDriver) SetSystemTrayMenu(m *fyne.Menu) {
-	runOnMain(func() {
+	async.EnsureMain(func() {
 		d.systrayMenu = m
 		if m == nil {
 			return
@@ -304,7 +305,7 @@ func buildTrayMenu(m *fyne.Menu) objc.ID {
 }
 
 func (d *gLDriver) SetSystemTrayIcon(resource fyne.Resource) {
-	runOnMain(func() {
+	async.EnsureMain(func() {
 		if resource == nil {
 			return
 		}
@@ -313,7 +314,7 @@ func (d *gLDriver) SetSystemTrayIcon(resource fyne.Resource) {
 }
 
 func (d *gLDriver) SetSystemTrayWindow(w fyne.Window) {
-	runOnMain(func() {
+	async.EnsureMain(func() {
 		if !ensureTray() {
 			return
 		}
@@ -342,7 +343,7 @@ func (*gLDriver) startTray() {
 }
 
 func (*gLDriver) HideSystemTray() {
-	runOnMain(func() {
+	async.EnsureMain(func() {
 		if tray.item != 0 {
 			tray.item.Send(selSetVisible, false)
 		}
@@ -350,7 +351,7 @@ func (*gLDriver) HideSystemTray() {
 }
 
 func (*gLDriver) ShowSystemTray() {
-	runOnMain(func() {
+	async.EnsureMain(func() {
 		if tray.item != 0 {
 			tray.item.Send(selSetVisible, true)
 		}
