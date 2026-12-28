@@ -5,6 +5,7 @@
 package darwin
 
 import (
+	"runtime"
 	"sync"
 	"unsafe"
 
@@ -15,6 +16,11 @@ import (
 var (
 	loadOnce sync.Once
 
+	reopenHandler func()
+
+	selSharedApplication    = objc.RegisterName("sharedApplication")
+	selDelegate             = objc.RegisterName("delegate")
+	selHandleReopen         = objc.RegisterName("applicationShouldHandleReopen:hasVisibleWindows:")
 	selUTF8String           = objc.RegisterName("UTF8String")
 	selStandardUserDefaults = objc.RegisterName("standardUserDefaults")
 	selStringForKey         = objc.RegisterName("stringForKey:")
@@ -95,6 +101,28 @@ func ScrollerPreferredStyle() int64 {
 // DoubleClickInterval returns NSEvent's double click interval in seconds.
 func DoubleClickInterval() float64 {
 	return objc.Send[float64](class("NSEvent"), selDoubleClickInterval)
+}
+
+// SetApplicationReopenHandler installs a handler for the macOS reopen event,
+// sent when the user clicks the Dock icon while the application is running.
+func SetApplicationReopenHandler(handler func()) {
+	app := class("NSApplication").Send(selSharedApplication)
+	delegate := app.Send(selDelegate)
+	if delegate == 0 {
+		return
+	}
+
+	reopenHandler = handler
+	types := "c28@0:8@16c24"
+	if runtime.GOARCH == "arm64" {
+		types = "B28@0:8@16B24"
+	}
+	delegate.Class().AddMethod(selHandleReopen, objc.NewIMP(func(objc.ID, objc.SEL, objc.ID, bool) bool {
+		if reopenHandler != nil {
+			reopenHandler()
+		}
+		return true
+	}), types)
 }
 
 // WindowToggleFullScreen toggles the NSWindow's fullscreen state.
