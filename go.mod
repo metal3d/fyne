@@ -40,7 +40,7 @@ require (
 	golang.org/x/tools v0.30.0
 	golang.org/x/tools/go/vcs v0.1.0-deprecated
 	metal3d.org/purego/gl v0.0.0-20261227142531-56a55ea6570b
-	metal3d.org/purego/glfw v0.0.0-20261227142531-bc51c6e60100
+	metal3d.org/purego/glfw v0.0.0-20261231125342-2316cf1dcc16
 )
 
 require (

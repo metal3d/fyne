@@ -124,6 +124,7 @@ type window struct {
 	mousePressed               fyne.CanvasObject
 	mouseClickCount            int
 	mouseCancelFunc            context.CancelFunc
+	scroll                     scrollInertiaState
 
 	onClosed           func()
 	onCloseIntercepted func()
@@ -619,6 +620,7 @@ func (w *window) mouseMoved(_ *glfw.Window, xpos, ypos float64) {
 }
 
 func (w *window) mouseClicked(_ *glfw.Window, btn glfw.MouseButton, action glfw.Action, mods glfw.ModifierKey) {
+	w.scroll.stop()
 	button, modifiers := convertMouseButton(btn, mods)
 	mouseAction := convertAction(action)
 
@@ -632,7 +634,7 @@ func (w *window) mouseScrolled(viewport *glfw.Window, xoff float64, yoff float64
 		xoff, yoff = yoff, xoff
 	}
 
-	w.processMouseScrolled(xoff, yoff)
+	w.processDesktopScroll(xoff, yoff)
 }
 
 func convertMouseButton(btn glfw.MouseButton, mods glfw.ModifierKey) (desktop.MouseButton, fyne.KeyModifier) {
@@ -861,6 +863,7 @@ func convertASCII(key glfw.Key) fyne.KeyName {
 }
 
 func (w *window) keyPressed(_ *glfw.Window, key glfw.Key, scancode int, action glfw.Action, mods glfw.ModifierKey) {
+	w.scroll.stop()
 	keyName := keyToName(key, scancode)
 	keyDesktopModifier := desktopModifier(mods)
 	w.driver.currentKeyModifiers = desktopModifierCorrected(mods, key, action)
@@ -1065,7 +1068,12 @@ func (w *window) create() {
 	win.SetContentScaleCallback(w.scaled)
 	win.SetCursorPosCallback(w.mouseMoved)
 	win.SetMouseButtonCallback(w.mouseClicked)
-	win.SetScrollCallback(w.mouseScrolled)
+	if build.IsWayland {
+		win.SetWaylandScrollCallback(w.handleWaylandScroll)
+		win.SetWaylandScrollStopCallback(w.handleWaylandScrollStop)
+	} else {
+		win.SetScrollCallback(w.mouseScrolled)
+	}
 	win.SetKeyCallback(w.keyPressed)
 	win.SetCharCallback(w.charInput)
 	win.SetFocusCallback(w.focused)

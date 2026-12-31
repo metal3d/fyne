@@ -130,5 +130,5 @@ gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
 metal3d.org/purego/gl v0.0.0-20261227142531-56a55ea6570b h1:1cI3I+oCAO4SLRzFXyn7Koe7d5JHWRzGbtY5I4iaI6c=
 metal3d.org/purego/gl v0.0.0-20261227142531-56a55ea6570b/go.mod h1:fYESbBGCpuIiGoLL6s1cXwYcZ58PiUyMjoaXtqcTH2M=
-metal3d.org/purego/glfw v0.0.0-20261227142531-bc51c6e60100 h1:w/VoZt1xZV9TdBlH9C6aY8MwAvaQREEw62aWIu6IWGU=
-metal3d.org/purego/glfw v0.0.0-20261227142531-bc51c6e60100/go.mod h1:D4tEBTgK0DbzvVLHgqLPHoOoH4B3BS/W2hUrTUDrRIg=
+metal3d.org/purego/glfw v0.0.0-20261231125342-2316cf1dcc16 h1:WsepGFVja2T+PXQVE8gps3fiZSTCduscB9DwpQ/EoFs=
+metal3d.org/purego/glfw v0.0.0-20261231125342-2316cf1dcc16/go.mod h1:D4tEBTgK0DbzvVLHgqLPHoOoH4B3BS/W2hUrTUDrRIg=
