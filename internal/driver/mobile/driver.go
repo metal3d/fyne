@@ -357,9 +357,11 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 
 	d.animation.TickAnimations()
 	needsInit := !c.initialized
+	newSize := fyne.NewSize(float32(d.currentSize.WidthPx)/c.scale, float32(d.currentSize.HeightPx)/c.scale)
+	needsResize := d.currentSize.WidthPx > 0 && d.currentSize.HeightPx > 0 && c.Size() != newSize
 	if !needsInit {
 		canvasNeedRefresh := c.FreeDirtyTextures() > 0 || c.CheckDirtyAndClear()
-		if !canvasNeedRefresh {
+		if !canvasNeedRefresh && !needsResize {
 			cache.Clean(false)
 			return
 		}
@@ -376,7 +378,6 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 		c.FreeDirtyTextures()
 	}
 
-	newSize := fyne.NewSize(float32(d.currentSize.WidthPx)/c.scale, float32(d.currentSize.HeightPx)/c.scale)
 	if c.EnsureMinSize() {
 		c.sizeContent(newSize) // force resize of content
 	} else { // if screen changed
