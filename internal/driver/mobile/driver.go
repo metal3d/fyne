@@ -357,10 +357,12 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 
 	d.animation.TickAnimations()
 	needsInit := !c.initialized
-	canvasNeedRefresh := c.FreeDirtyTextures() > 0 || c.CheckDirtyAndClear()
-	if !needsInit && !canvasNeedRefresh {
-		cache.Clean(false)
-		return
+	if !needsInit {
+		canvasNeedRefresh := c.FreeDirtyTextures() > 0 || c.CheckDirtyAndClear()
+		if !canvasNeedRefresh {
+			cache.Clean(false)
+			return
+		}
 	}
 
 	// Everything below queues GL calls that only the UI thread can run, and it blocks on each one.
@@ -369,6 +371,9 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 	if needsInit {
 		c.initialized = true
 		c.Painter().Init() // we cannot init until the context is set above
+		// A new window (for example a child window) can have dirty objects queued
+		// before its painter exists; free their textures once the painter is ready.
+		c.FreeDirtyTextures()
 	}
 
 	newSize := fyne.NewSize(float32(d.currentSize.WidthPx)/c.scale, float32(d.currentSize.HeightPx)/c.scale)
