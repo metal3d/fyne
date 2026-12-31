@@ -35,6 +35,7 @@ var (
 	selStatusItemWithLength             = objc.RegisterName("statusItemWithLength:")
 	selButton                           = objc.RegisterName("button")
 	selSetImage                         = objc.RegisterName("setImage:")
+	selSetVisible                       = objc.RegisterName("setVisible:")
 	selSetAction                        = objc.RegisterName("setAction:")
 	selSetSize                          = objc.RegisterName("setSize:")
 	selSetTemplate                      = objc.RegisterName("setTemplate:")
@@ -250,6 +251,7 @@ func (d *gLDriver) SetSystemTrayMenu(m *fyne.Menu) {
 		tray.actions = make(map[int64]func())
 		tray.menu = buildTrayMenu(m)
 		tray.menu.Send(selSetDelegate, tray.target)
+		tray.item.Send(selSetVisible, true)
 	})
 }
 
@@ -333,6 +335,26 @@ func (d *gLDriver) SetSystemTrayWindow(w fyne.Window) {
 
 func (d *gLDriver) SystemTrayMenu() *fyne.Menu {
 	return d.systrayMenu
+}
+
+func (*gLDriver) startTray() {
+	// The cgo-free macOS tray is created on demand by SetSystemTrayMenu.
+}
+
+func (*gLDriver) HideSystemTray() {
+	runOnMain(func() {
+		if tray.item != 0 {
+			tray.item.Send(selSetVisible, false)
+		}
+	})
+}
+
+func (*gLDriver) ShowSystemTray() {
+	runOnMain(func() {
+		if tray.item != 0 {
+			tray.item.Send(selSetVisible, true)
+		}
+	})
 }
 
 func addMissingTrayQuit(menu *fyne.Menu, d *gLDriver) {
