@@ -8,10 +8,10 @@ import (
 	"fyne.io/fyne/v2"
 )
 
-//go:embed font/EmojiOneColor.otf
+//go:embed font/NotoColorEmoji.ttf
 var emojiFontData []byte
 
 var emoji = &fyne.StaticResource{
-	StaticName:    "EmojiOneColor.otf",
+	StaticName:    "NotoColorEmoji.ttf",
 	StaticContent: emojiFontData,
 }
